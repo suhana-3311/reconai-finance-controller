@@ -141,7 +141,7 @@ function answerDataQuery(query, { metrics, exceptions, records }) {
       : "No duplicate postings in the current batch.";
   }
 
-  const idMatch = query.match(/(?:TX|IMP|LIVE)[-\s]?\w{2,10}/i);
+  const idMatch = query.match(/(?:TX|IMP|LIVE)(?:[-\s]?[A-Z0-9]+)+/i);
   if (idMatch) {
     const id = idMatch[0].replace(/\s+/g, "").toUpperCase();
     const rec = records.find((r) => r.transaction_id.toUpperCase() === id);
