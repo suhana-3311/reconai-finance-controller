@@ -3,20 +3,33 @@
 
 const REF_SUFFIX_PATTERN = /-[A-Z]$/;
 
-function normalizeAmount(value) {
-  return Math.round(Number(value) * 100) / 100;
+export function normalizeAmount(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.round(num * 100) / 100;
 }
 
-function normalizeRef(ref) {
+export function normalizeRef(ref) {
+  if (ref == null) return "";
   return String(ref).replace(REF_SUFFIX_PATTERN, "").trim().toUpperCase();
+}
+
+function dateDiffDays(a, b) {
+  if (!a || !b) return Infinity;
+  const ta = new Date(a).getTime();
+  const tb = new Date(b).getTime();
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return a === b ? 0 : Infinity;
+  return Math.abs(Math.round((ta - tb) / (1000 * 60 * 60 * 24)));
 }
 
 /**
  * Reconciles company-side records against bank-side records.
- * Returns one row per unique transaction_id with a classification, plus
- * duplicate rows surfaced individually so they can be reviewed.
+ * Supports configurable policy tolerances for real-time auto-reconciliation:
+ * - feeTolerancePct: e.g. 2.5 allows bank settlements slightly lower due to MDR/gateway fees
+ * - dateWindowDays: e.g. 2 allows T+1/T+2 settlement date drift across cutoffs
  */
-export function reconcile(companyRecords, bankRecords) {
+export function reconcile(companyRecords, bankRecords, options = {}) {
+  const { feeTolerancePct = 0, dateWindowDays = 0 } = options;
   const bankById = new Map();
   const bankCounts = new Map();
 
@@ -41,9 +54,6 @@ export function reconcile(companyRecords, bankRecords) {
     }
 
     if (bankCount > 1) {
-      // Same id appears more than once on the bank side — duplicate settlement.
-      // Surfaced as a single exception row so batch totals reflect unique transactions;
-      // the individual duplicate postings are kept for the detail view.
       results.push(
         classify(company, bankMatches[0], "Duplicate", {
           duplicatePostings: bankMatches,
@@ -55,23 +65,55 @@ export function reconcile(companyRecords, bankRecords) {
     const bank = bankMatches[0];
     const companyAmount = normalizeAmount(company.amount);
     const bankAmount = normalizeAmount(bank.amount);
+    const delta = normalizeAmount(companyAmount - bankAmount);
 
     if (companyAmount !== bankAmount) {
-      results.push(classify(company, bank, "Amount Mismatch"));
+      // Optional policy rule: auto-match small gateway fee deductions (bank < company within %)
+      const withinFeeTolerance =
+        feeTolerancePct > 0 &&
+        delta > 0 &&
+        companyAmount > 0 &&
+        (delta / companyAmount) * 100 <= feeTolerancePct;
+
+      if (!withinFeeTolerance) {
+        results.push(classify(company, bank, "Amount Mismatch"));
+        continue;
+      }
+
+      const refsMatch = normalizeRef(company.reference_id) === normalizeRef(bank.reference_id);
+      const diffDays = dateDiffDays(company.date, bank.date);
+      const datesMatch = diffDays <= dateWindowDays;
+
+      if (refsMatch && datesMatch) {
+        results.push(
+          classify(company, bank, "Matched", {
+            matchNote: `Auto-matched within ${feeTolerancePct}% gateway fee tolerance (fee: ₹${delta})`,
+          })
+        );
+      } else {
+        results.push(classify(company, bank, "Needs Review"));
+      }
       continue;
     }
 
     const refsMatch = normalizeRef(company.reference_id) === normalizeRef(bank.reference_id);
-    const datesMatch = company.date === bank.date;
+    const diffDays = dateDiffDays(company.date, bank.date);
+    const datesMatch = diffDays <= dateWindowDays;
 
     if (refsMatch && datesMatch) {
-      results.push(classify(company, bank, "Matched"));
+      results.push(
+        classify(
+          company,
+          bank,
+          "Matched",
+          diffDays > 0 ? { matchNote: `Auto-matched within T+${diffDays} settlement window` } : {}
+        )
+      );
     } else {
       results.push(classify(company, bank, "Needs Review"));
     }
   }
 
-  // Bank records with an id that never appeared on the company side ("unrecorded receipts").
   for (const bank of bankRecords) {
     if (!companyIds.has(bank.transaction_id)) {
       results.push(classify(null, bank, "Unrecorded Receipt"));
@@ -94,7 +136,11 @@ function classify(company, bank, status, extra = {}) {
     key: `${company?.transaction_id || bank?.transaction_id}-${status}-${extra.duplicateIndex || 0}`,
     transaction_id: company?.transaction_id || bank?.transaction_id,
     reference_id: company?.reference_id || bank?.reference_id,
+    company_reference: company?.reference_id ?? null,
+    bank_reference: bank?.reference_id ?? null,
     date: company?.date || bank?.date,
+    company_date: company?.date ?? null,
+    bank_date: bank?.date ?? null,
     customer_name: company?.customer_name || bank?.customer_name,
     source: company?.source || bank?.source,
     currency: company?.currency || bank?.currency || "INR",
@@ -108,15 +154,16 @@ function classify(company, bank, status, extra = {}) {
 }
 
 /**
- * Classifies a single user-entered transaction using the same rules as the
- * batch engine above, so the "Add / Test transaction" feature exercises the
- * real reconciliation logic rather than a separate demo path.
+ * Classifies a single user-entered or live-streamed transaction using the same rules
+ * as the batch engine, including date-window checks and existing-ID collision detection.
  */
-export function classifyManual(input) {
+export function classifyManual(input, existingRecords = [], options = {}) {
+  const { feeTolerancePct = 0, dateWindowDays = 0 } = options;
   const {
     transaction_id,
     customer_name,
     date,
+    bank_date,
     source,
     currency = "INR",
     reference_id,
@@ -131,20 +178,34 @@ export function classifyManual(input) {
 
   const companyAmount = hasCompany ? normalizeAmount(company_amount) : null;
   const bankAmount = hasBank ? normalizeAmount(bank_amount) : null;
+  const effectiveBankDate = bank_date || date;
 
   const refCompany = reference_id ? normalizeRef(reference_id) : null;
   const refBank = bank_reference_id ? normalizeRef(bank_reference_id) : refCompany;
 
+  const idCollision = existingRecords.some(
+    (r) => r.transaction_id?.toUpperCase() === String(transaction_id).trim().toUpperCase() && r.bank_amount != null
+  );
+
   let status;
+  let matchNote;
   if (!hasCompany && hasBank) {
     status = "Unrecorded Receipt";
   } else if (!hasBank) {
     status = "Missing in Bank";
-  } else if (duplicate) {
+  } else if (duplicate || (idCollision && hasBank)) {
     status = "Duplicate";
   } else if (companyAmount !== bankAmount) {
-    status = "Amount Mismatch";
-  } else if (refCompany && refBank && refCompany !== refBank) {
+    const delta = normalizeAmount(companyAmount - bankAmount);
+    const withinFee =
+      feeTolerancePct > 0 && delta > 0 && companyAmount > 0 && (delta / companyAmount) * 100 <= feeTolerancePct;
+    if (withinFee && (!refCompany || !refBank || refCompany === refBank) && dateDiffDays(date, effectiveBankDate) <= dateWindowDays) {
+      status = "Matched";
+      matchNote = `Auto-matched within ${feeTolerancePct}% gateway fee tolerance (fee: ₹${delta})`;
+    } else {
+      status = "Amount Mismatch";
+    }
+  } else if ((refCompany && refBank && refCompany !== refBank) || dateDiffDays(date, effectiveBankDate) > dateWindowDays) {
     status = "Needs Review";
   } else {
     status = "Matched";
@@ -154,10 +215,14 @@ export function classifyManual(input) {
   const amount = companyAmount ?? bankAmount ?? 0;
 
   return {
-    key: `MANUAL-${transaction_id}-${Date.now()}`,
+    key: `MANUAL-${transaction_id}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     transaction_id,
     reference_id: reference_id || bank_reference_id || "—",
+    company_reference: reference_id || null,
+    bank_reference: hasBank ? bank_reference_id || reference_id || null : null,
     date,
+    company_date: hasCompany ? date : null,
+    bank_date: hasBank ? effectiveBankDate : null,
     customer_name: customer_name || "Manual test entry",
     source: source || "Manual entry",
     currency,
@@ -166,6 +231,7 @@ export function classifyManual(input) {
     amount,
     delta,
     status,
+    matchNote,
     manual: true,
   };
 }

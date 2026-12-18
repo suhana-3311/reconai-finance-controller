@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRecon } from "../context/ReconContext";
 import { StatusBadge } from "./StatusBadge";
 
@@ -16,6 +16,7 @@ const EMPTY_FORM = {
   customer_name: "",
   source: "",
   date: todayStr(),
+  bank_date: todayStr(),
   reference_id: "",
   bank_reference_id: "",
   company_amount: "",
@@ -91,6 +92,19 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, transaction_id: nextTxId() }));
   const [preview, setPreview] = useState(null);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setForm({ ...EMPTY_FORM, transaction_id: nextTxId() });
+        setPreview(null);
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   function update(field, value) {
@@ -115,6 +129,7 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
       customer_name: form.customer_name.trim(),
       source: form.source.trim(),
       date: form.date,
+      bank_date: form.bank_date || form.date,
       reference_id: form.reference_id.trim(),
       bank_reference_id: form.bank_reference_id.trim(),
       company_amount: form.company_amount === "" ? null : Number(form.company_amount),
@@ -130,7 +145,7 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-ink-900/40 backdrop-blur-sm" onClick={handleClose} />
       <div className="relative flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-lg glass-panel-strong shadow-glass-lg animate-pop-in">
         <div className="flex items-start justify-between border-b border-white/50 bg-gradient-to-r from-brand-50/80 to-white/40 px-6 py-4">
@@ -140,7 +155,12 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
               Runs through the real reconciliation engine — try a preset or enter your own values.
             </p>
           </div>
-          <button onClick={handleClose} className="rounded p-1 text-ink-300 hover:bg-white/60 hover:text-ink-900">
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close modal"
+            className="rounded p-1 text-ink-300 hover:bg-white/60 hover:text-ink-900"
+          >
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
               <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             </svg>
@@ -165,18 +185,18 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="text-xs text-ink-500">
                 Transaction ID
                 <input
                   value={form.transaction_id}
                   onChange={(e) => update("transaction_id", e.target.value)}
                   required
-                  className="glass-input mt-1 w-full px-3 py-2 text-sm font-mono"
+                  className="glass-input mt-1 w-full px-3 py-2 font-mono text-sm"
                 />
               </label>
               <label className="text-xs text-ink-500">
-                Date
+                Company Date
                 <input
                   type="date"
                   value={form.date}
@@ -207,7 +227,7 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
 
             <div className="rounded-md border border-white/60 bg-white/40 p-3">
               <div className="mb-2 text-xs font-medium text-ink-700">Company-side record</div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="text-xs text-ink-500">
                   Amount (₹)
                   <input
@@ -215,7 +235,7 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
                     value={form.company_amount}
                     onChange={(e) => update("company_amount", e.target.value)}
                     placeholder="Leave blank if none"
-                    className="glass-input mt-1 w-full px-3 py-2 text-sm font-mono tabular"
+                    className="glass-input mt-1 w-full px-3 py-2 font-mono text-sm tabular"
                   />
                 </label>
                 <label className="text-xs text-ink-500">
@@ -223,7 +243,7 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
                   <input
                     value={form.reference_id}
                     onChange={(e) => update("reference_id", e.target.value)}
-                    className="glass-input mt-1 w-full px-3 py-2 text-sm font-mono"
+                    className="glass-input mt-1 w-full px-3 py-2 font-mono text-sm"
                   />
                 </label>
               </div>
@@ -242,7 +262,7 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
                   Not settled yet
                 </label>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <label className="text-xs text-ink-500">
                   Amount (₹)
                   <input
@@ -250,7 +270,7 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
                     value={form.bank_amount}
                     onChange={(e) => update("bank_amount", e.target.value)}
                     disabled={form.no_bank_yet}
-                    className="glass-input mt-1 w-full px-3 py-2 text-sm font-mono tabular disabled:opacity-40"
+                    className="glass-input mt-1 w-full px-3 py-2 font-mono text-sm tabular disabled:opacity-40"
                   />
                 </label>
                 <label className="text-xs text-ink-500">
@@ -259,12 +279,22 @@ export function AddTransactionModal({ open, onClose, onCreated }) {
                     value={form.bank_reference_id}
                     onChange={(e) => update("bank_reference_id", e.target.value)}
                     disabled={form.no_bank_yet}
-                    placeholder="Same as company if blank"
-                    className="glass-input mt-1 w-full px-3 py-2 text-sm font-mono disabled:opacity-40"
+                    placeholder="Same as company"
+                    className="glass-input mt-1 w-full px-3 py-2 font-mono text-sm disabled:opacity-40"
+                  />
+                </label>
+                <label className="text-xs text-ink-500">
+                  Bank Date
+                  <input
+                    type="date"
+                    value={form.bank_date}
+                    onChange={(e) => update("bank_date", e.target.value)}
+                    disabled={form.no_bank_yet}
+                    className="glass-input mt-1 w-full px-3 py-2 text-sm disabled:opacity-40"
                   />
                 </label>
               </div>
-              <label className="mt-2 flex items-center gap-1.5 text-xs text-ink-500">
+              <label className="mt-2.5 flex items-center gap-1.5 text-xs text-ink-500">
                 <input
                   type="checkbox"
                   checked={form.duplicate}

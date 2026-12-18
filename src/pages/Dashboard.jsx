@@ -20,7 +20,7 @@ export function Dashboard({ onSelect }) {
 
       <Briefing metrics={metrics} exceptions={exceptions} />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <KPI label="Total records" value={metrics.total} accent="ink" />
         <KPI label="Match rate" value={`${metrics.matchRate.toFixed(1)}%`} accent="sage" />
         <KPI label="Automatically resolved" value={metrics.matchedCount} accent="teal" />
@@ -47,7 +47,13 @@ export function Dashboard({ onSelect }) {
         <div className="mb-3 flex items-center justify-between">
           <div className="text-sm font-medium text-ink-900">Highest-priority exceptions</div>
         </div>
-        <ReconciliationTable records={exceptions.slice(0, 6)} onSelect={onSelect} showFilters={false} showPriority />
+        <ReconciliationTable
+          records={exceptions.slice(0, 6)}
+          onSelect={onSelect}
+          showFilters={false}
+          showPriority
+          enableActions
+        />
       </div>
     </div>
   );

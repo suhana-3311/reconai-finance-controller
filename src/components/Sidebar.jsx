@@ -1,3 +1,5 @@
+import { useRecon } from "../context/ReconContext";
+
 const NAV_ITEMS = [
   {
     id: "dashboard",
@@ -45,9 +47,14 @@ const NAV_ITEMS = [
 ];
 
 export function Sidebar({ page, setPage, exceptionCount }) {
+  const { operatorRole, setOperatorRole, policy, updatePolicy, resetAllData } = useRecon();
+
+  const feeEnabled = policy.feeTolerancePct > 0;
+  const windowEnabled = policy.dateWindowDays > 0;
+
   return (
-    <aside className="sticky top-3 z-20 my-3 ml-3 hidden w-60 shrink-0 flex-col self-start rounded-lg glass-panel-strong px-4 py-6 md:flex">
-      <div className="mb-8 flex items-center gap-2.5 px-1">
+    <aside className="sticky top-3 z-20 my-3 ml-3 hidden min-h-[calc(100vh-1.5rem)] w-64 shrink-0 flex-col self-start rounded-lg glass-panel-strong px-4 py-6 md:flex">
+      <div className="mb-7 flex items-center gap-2.5 px-1">
         <div className="flex h-8 w-8 items-center justify-center rounded-md bg-gradient-to-br from-brand-400 to-brand-700 shadow-glow">
           <svg width="18" height="18" viewBox="0 0 32 32" fill="none">
             <path d="M8 10h16M8 16h16M8 22h10" stroke="white" strokeWidth="2.2" strokeLinecap="round" />
@@ -65,6 +72,7 @@ export function Sidebar({ page, setPage, exceptionCount }) {
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => setPage(item.id)}
               className={`flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-left text-sm transition-all ${
                 active
@@ -78,7 +86,7 @@ export function Sidebar({ page, setPage, exceptionCount }) {
               </span>
               {item.id === "exceptions" && exceptionCount > 0 && (
                 <span
-                  className={`rounded-full px-1.5 text-xs tabular font-mono ${
+                  className={`rounded-full px-1.5 font-mono text-xs tabular ${
                     active ? "bg-white/25 text-white" : "bg-coral-50 text-coral-700"
                   }`}
                 >
@@ -90,10 +98,54 @@ export function Sidebar({ page, setPage, exceptionCount }) {
         })}
       </nav>
 
-      <div className="mt-auto rounded-md border border-white/60 bg-white/40 px-3 py-3 text-xs leading-relaxed text-ink-300">
-        Razorpay AI Buildathon
-        <br />
-        Track 04 — AI Finance Controller
+      <div className="mt-6 space-y-3 rounded-md border border-white/60 bg-white/45 p-3 text-xs">
+        <div>
+          <div className="mb-1 text-[11px] font-medium text-ink-500">Security role</div>
+          <select
+            value={operatorRole}
+            onChange={(e) => setOperatorRole(e.target.value)}
+            aria-label="Operator security role"
+            className="glass-input w-full px-2 py-1.5 text-xs text-ink-900"
+          >
+            <option value="Senior Controller">Senior Controller (Full)</option>
+            <option value="Finance Analyst">Finance Analyst (&lt; ₹50k)</option>
+          </select>
+        </div>
+
+        <div className="space-y-1.5 border-t border-white/60 pt-2.5">
+          <div className="text-[11px] font-medium text-ink-500">Auto-match policies</div>
+          <label className="flex cursor-pointer items-center justify-between gap-2 text-[11px] text-ink-700">
+            <span>Fee tolerance (2.5%)</span>
+            <input
+              type="checkbox"
+              checked={feeEnabled}
+              onChange={(e) => updatePolicy({ ...policy, feeTolerancePct: e.target.checked ? 2.5 : 0 })}
+              className="h-3.5 w-3.5 rounded border-ink-200 text-brand-500"
+            />
+          </label>
+          <label className="flex cursor-pointer items-center justify-between gap-2 text-[11px] text-ink-700">
+            <span>T+2 date window</span>
+            <input
+              type="checkbox"
+              checked={windowEnabled}
+              onChange={(e) => updatePolicy({ ...policy, dateWindowDays: e.target.checked ? 2 : 0 })}
+              className="h-3.5 w-3.5 rounded border-ink-200 text-brand-500"
+            />
+          </label>
+        </div>
+      </div>
+
+      <div className="mt-auto space-y-2 pt-4">
+        <button
+          type="button"
+          onClick={resetAllData}
+          className="glass-btn-secondary w-full py-1.5 text-xs font-medium"
+        >
+          Reset baseline batch
+        </button>
+        <div className="rounded-md border border-white/60 bg-white/40 px-3 py-2.5 text-[11px] leading-relaxed text-ink-300">
+          Razorpay AI Buildathon · Track 04
+        </div>
       </div>
     </aside>
   );

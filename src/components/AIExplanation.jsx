@@ -2,22 +2,22 @@ import { useEffect, useState } from "react";
 import { explainException } from "../services/aiService";
 
 export function AIExplanation({ record }) {
-  const [explanation, setExplanation] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState({ key: null, explanation: null });
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     explainException(record).then((result) => {
       if (!cancelled) {
-        setExplanation(result);
-        setLoading(false);
+        setState({ key: record.key, explanation: result });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [record.key]);
+  }, [record]);
+
+  const loading = state.key !== record.key || !state.explanation;
+  const explanation = state.explanation;
 
   if (loading) {
     return (

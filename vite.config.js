@@ -3,6 +3,6 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/reconai-finance-controller/',
+  base: process.env.VITE_BASE_PATH || '/reconai-finance-controller/',
   plugins: [react()],
 })
