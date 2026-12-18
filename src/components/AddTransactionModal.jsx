@@ -74,7 +74,7 @@ const PRESETS = [
     tone: "ink",
     build: () => {
       const id = nextTxId();
-      return { ...EMPTY_FORM, transaction_id: id, customer_name: "Test Customer", source: "Test Merchant", reference_id: `REF-${id}`, bank_reference_id: `REF-${id}-A`, company_amount: "6400", bank_amount: "6400", no_bank_yet: false, duplicate: false };
+      return { ...EMPTY_FORM, transaction_id: id, customer_name: "Test Customer", source: "Test Merchant", reference_id: `REF-${id}`, bank_reference_id: `UTR-${id}-REV`, company_amount: "6400", bank_amount: "6400", no_bank_yet: false, duplicate: false };
     },
   },
 ];

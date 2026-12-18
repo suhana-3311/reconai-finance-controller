@@ -1,0 +1,8 @@
+transaction_id,reference_id,date,customer_name,amount,currency,source,payment_status
+TX-DEMO-01,UTR-DEMO-01,2026-12-18,Aarav Mehta,12500,INR,Razorpay Gateway,Settled
+TX-DEMO-02,UTR-DEMO-02,2026-12-18,Priya Nair,9764,INR,Razorpay Gateway,Settled
+TX-DEMO-04,UTR-DEMO-04,2026-12-17,Ishita Sharma,4200,INR,Bluewave Logistics,Settled
+TX-DEMO-04,UTR-DEMO-04,2026-12-17,Ishita Sharma,4200,INR,Bluewave Logistics,Settled
+TX-DEMO-05,UTR-DEMO-05-A,2026-12-18,Vikram Rao,19500,INR,Verve Apparel Co,Settled
+TX-DEMO-06,UTR-DEMO-06,2026-12-18,Ananya Iyer,52000,INR,Razorpay Gateway,Settled
+TX-DEMO-07,UTR-DEMO-07,2026-12-18,Devansh Shah,8400,INR,Razorpay Gateway,Settled
